@@ -96,6 +96,10 @@ The repo contains:
 
 The page gives you air-con on and off, mode, target temperature, and fan speed. Below that is the zone list. Tap a zone to open or close it, and use the minus and plus buttons to change its airflow percent.
 
+- **Sleep Timer** turns the air-con off after 30 minutes to 4 hours. Choose a duration in 30-minute steps, then select **Start**. **Cancel** disarms the timer. The timer runs on the server even if you close the browser. If the server restarts after the timer was due, it attempts the shut-off as it starts. A failed shut-off is recorded in History; it is not retried.
+- **History** shows web app actions and observed controller errors, oldest first. Times use the browser's time zone. Each client action includes the source IP and, when available, a device type. Browsers do not reliably report exact iPhone models. Changes made at the wall panel are not recorded.
+- **Settings** saves the controller IPv4 address and HTTP port, sets the date format, and clears the activity log. The newest events are kept for up to 30 days and the log file is capped at 1 MB.
+
 The browser does not talk to the controller directly. It talks to a small JSON API in `myair3_web.py`:
 
 | Request | What it does |
@@ -103,6 +107,10 @@ The browser does not talk to the controller directly. It talks to a small JSON A
 | `GET /api/state` | Read the current state |
 | `POST /api/system` | Change a system setting |
 | `POST /api/zone` | Change a zone setting |
+| `GET /api/timer` / `POST /api/timer` | Read, start or cancel the sleep timer |
+| `GET /api/history` | Read the activity log and date format |
+| `GET /api/settings` / `POST /api/settings` | Read or save the controller address, port and date format |
+| `POST /api/history/clear` | Clear the activity log |
 
 The server checks every value before it forwards anything, and it sends one request at a time to the controller. The POST endpoints only accept `application/json`.
 
@@ -139,18 +147,22 @@ Open the page in Safari, tap Share, then Add to Home Screen. You get a full-scre
 
 ## Configuration
 
-Everything is set with environment variables.
+Set the initial controller address with environment variables. The **Settings** screen can override it with a private LAN or Tailscale IPv4 address. To change controllers, first cancel any active sleep timer. The app checks the new address with a read before saving it. The web server's listen address, port and client allowlist are still set only by environment variables.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `MYAIR3_HOST` | `192.168.1.50` | IP address of the controller |
+| `MYAIR3_CONTROLLER_PORT` | `80` | Controller HTTP port, not the web server port |
 | `MYAIR3_BIND` | `0.0.0.0` | Address the web server listens on |
 | `MYAIR3_PORT` | `8088` | Port the web server listens on |
 | `MYAIR3_ALLOW` | `192.168.1.0/24,127.0.0.0/8` | Comma-separated list of networks allowed to use the page |
+| `MYAIR3_DATA_DIR` | `$XDG_STATE_HOME/myair3-webcontrol` or `~/.local/state/myair3-webcontrol` | Directory for saved settings, the active timer and the rolling log |
+
+Run the tests with `python3 -m unittest discover -s tests`. The tests use a simulated controller and do not contact the real air conditioner.
 
 ## Security
 
-Access is restricted by client IP address to the networks in `MYAIR3_ALLOW`. There is no login on the web app itself. That is a deliberate choice for a small tool on a home network, and it has a clear consequence: keep it on your LAN and never port-forward it to the internet. Anyone who can reach the page can run your air conditioner.
+Access is restricted by client IP address to the networks in `MYAIR3_ALLOW`. There is no login on the web app itself. Keep it on your LAN or a trusted private network and never port-forward it to the internet. Anyone allowed to use the app can run your air conditioner, change its settings, and view or clear the activity log.
 
 ## Compatibility
 

@@ -124,7 +124,60 @@
   .zone.open .bar i { background: var(--cyan); }
 
   .busy { opacity: .75; pointer-events: none; }
-  footer { margin-top: 22px; font-size: 11px; color: var(--muted); text-align: center; opacity: .7; }
+  footer { margin-top: 22px; font-size: 12px; color: var(--muted); text-align: center; }
+  footer nav { display: inline-flex; align-items: center; gap: 2px; margin-left: 5px; }
+  footer a, .back-link { color: #aeeeff; text-underline-offset: 3px; }
+  footer a { padding: 10px 7px; }
+  footer a[aria-current="page"] { color: var(--text); text-decoration: none; }
+  [hidden] { display: none !important; }
+  .air-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+  .air-head h2 { margin: 0; }
+  .small-btn { border: 1px solid var(--idle-edge); background: var(--idle); color: var(--text);
+    border-radius: 9px; min-height: 36px; padding: 5px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+  .small-btn:hover:not(:disabled), .small-btn[aria-expanded="true"] { border-color: var(--cyan); }
+  .small-btn:disabled, .timer .round:disabled { opacity: .45; cursor: default; }
+  .small-btn:focus-visible, .timer .round:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
+    outline: 2px solid var(--cyan); outline-offset: 2px; }
+  .small-btn.primary { background: var(--cyan); border-color: transparent; color: #04263b; font-weight: 650; }
+  .timer { margin-top: 14px; border-top: 1px solid var(--card-edge); padding-top: 12px; }
+  .timer p { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+  .timer-controls, .timer-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .timer-actions { margin-top: 10px; }
+  .timer .round { width: 44px; height: 44px; }
+  .timer .round svg.i { width: 17px; height: 17px; }
+  .timer output { min-width: 82px; text-align: center; font-weight: 650; font-variant-numeric: tabular-nums; }
+  #timerStatus { display: block; margin-top: 5px; color: #9cefff; }
+  .timer #timerError { margin: 8px 0 0; color: var(--warn); overflow-wrap: anywhere; }
+  .screen { --muted: #c0d4e8; margin: 0 auto; }
+  .screen h1 { font-size: 23px; margin: 10px 0 5px; }
+  .screen p { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
+  .screen p.error { color: var(--warn); overflow-wrap: anywhere; }
+  .back-link { font-size: 13px; display: inline-block; padding-block: 7px; }
+  .history-table { width: 100%; border-collapse: collapse; table-layout: fixed; font: 13px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; }
+  .history-table th { text-align: left; color: var(--muted); }
+  .history-table th, .history-table td { padding: 8px 6px; border-bottom: 1px solid var(--card-edge); vertical-align: top; }
+  .history-table td { overflow-wrap: anywhere; }
+  .history-table th:first-child { width: 188px; }
+  .history-table th:last-child { width: 198px; }
+  .history-table time { color: var(--muted); white-space: nowrap; }
+  .history-table .error td:nth-child(2) { color: var(--warn); }
+  @media (max-width: 580px) {
+    .history-table { font-size: 12px; }
+    .history-table th:first-child { width: 86px; }
+    .history-table th:last-child { width: 30%; }
+    .history-table time span { display: block; }
+    .history-table th, .history-table td { padding-inline: 3px; }
+  }
+  #settings { max-width: 580px; }
+  #settings fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+  .fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; margin-bottom: 14px; }
+  .fields label { display: grid; gap: 5px; color: var(--muted); font-size: 13px; }
+  .fields label:last-child { grid-column: 1 / -1; }
+  .fields input, .fields select { width: 100%; min-width: 0; min-height: 42px; color: var(--text); background: var(--bg-bot);
+    color-scheme: dark; border: 1px solid var(--idle-edge); border-radius: 9px; padding: 7px 9px; font: inherit; font-size: 16px; }
+  .settings-log { margin-top: 18px; padding-top: 15px; border-top: 1px solid var(--card-edge); }
+  #settingsMessage, #clearMessage { margin: 9px 0 0; }
+  #clearLog { color: var(--danger); }
 </style>
 </head>
 <body>
@@ -146,12 +199,29 @@
     <div class="status" id="status">Connecting…</div>
   </header>
 
+  <main id="controls">
   <section class="grid">
     <div class="card">
-      <h2>Air-con</h2>
+      <div class="air-head">
+        <h2>Air-con</h2>
+        <button type="button" class="small-btn" id="timerToggle" aria-expanded="false" aria-controls="timerPanel">Sleep Timer</button>
+      </div>
       <div class="power">
         <div class="pwr" id="pwr" role="button" aria-label="Power"><svg class="i"><use href="#i-power"/></svg></div>
-        <div class="ptext"><b id="pState">--</b><small id="pSub">&nbsp;</small></div>
+        <div class="ptext"><b id="pState">--</b><small id="pSub">&nbsp;</small><small id="timerStatus" hidden></small></div>
+      </div>
+      <div class="timer" id="timerPanel" hidden>
+        <p>Turn the air-con off after:</p>
+        <div class="timer-controls">
+          <button type="button" class="round" id="timerMinus" aria-label="Remove 30 minutes" disabled><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button>
+          <output id="timerDuration" for="timerMinus timerPlus">30 min</output>
+          <button type="button" class="round" id="timerPlus" aria-label="Add 30 minutes"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button>
+        </div>
+        <div class="timer-actions">
+          <button type="button" class="small-btn primary" id="timerStart" disabled>Start</button>
+          <button type="button" class="small-btn" id="timerCancel" disabled>Cancel</button>
+        </div>
+        <p id="timerError" role="status" hidden></p>
       </div>
     </div>
 
@@ -185,8 +255,43 @@
 
   <div class="zhead"><h1>Zones</h1><span id="zoneNote"></span></div>
   <section class="zones" id="zones"></section>
+  </main>
 
-  <footer id="foot">MyAir3 WebControl · local network only</footer>
+  <main class="screen card" id="history" hidden>
+    <a class="back-link" href="/">← Air-con controls</a>
+    <h1>History</h1>
+    <p>Web app actions and controller errors, oldest first.</p>
+    <p id="historyMessage" role="status">Loading history…</p>
+    <table class="history-table" aria-label="Activity log" hidden>
+      <thead><tr><th scope="col">Date</th><th scope="col">Event</th><th scope="col">From</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </main>
+
+  <main class="screen card" id="settings" hidden>
+    <a class="back-link" href="/">← Air-con controls</a>
+    <h1>Settings</h1>
+    <p>Use port 80 unless your controller uses a different port.</p>
+    <form id="settingsForm">
+      <fieldset id="settingsFields" disabled>
+        <div class="fields">
+          <label>Controller IP address <input id="controllerHost" type="text" autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="15" required></label>
+          <label>Port <input id="controllerPort" type="number" inputmode="numeric" min="1" max="65535" required></label>
+          <label>History date format <select id="dateFormat"><option value="yyyy-mm-dd">yyyy-mm-dd</option><option value="dd/mm/yyyy">dd/mm/yyyy</option></select></label>
+        </div>
+        <button class="small-btn primary" type="submit">Save settings</button>
+      </fieldset>
+    </form>
+    <p id="settingsMessage" role="status">Loading settings…</p>
+    <section class="settings-log">
+      <h2>Activity log</h2>
+      <p>Keeps up to 30 days or 1 MB, whichever limit is reached first.</p>
+      <button type="button" class="small-btn" id="clearLog">Clear log</button>
+      <p id="clearMessage" role="status" hidden></p>
+    </section>
+  </main>
+
+  <footer id="foot">MyAir3 WebControl <nav aria-label="MyAir3 pages"><a href="/history">History</a><a href="/settings">Settings</a></nav></footer>
 </div>
 
 <script>
@@ -205,6 +310,71 @@ async function api(path, body) {
   if (!r.ok) throw new Error(j.error || r.status);
   return j;
 }
+
+let timer = null, timerMinutes = 30, timerBusy = false, timerRequest = 0;
+const duration = m => [m >= 60 ? Math.floor(m / 60) + ' hr' : '', m % 60 ? m % 60 + ' min' : ''].filter(Boolean).join(' ');
+function renderTimer() {
+  $('#timerDuration').textContent = duration(timerMinutes);
+  $('#timerMinus').disabled = timerBusy || timerMinutes === 30;
+  $('#timerPlus').disabled = timerBusy || timerMinutes === 240;
+  $('#timerStart').disabled = !timer || timerBusy;
+  $('#timerStart').textContent = timer?.endsAt ? 'Restart' : 'Start';
+  $('#timerCancel').disabled = !timer?.endsAt || timerBusy;
+  const status = $('#timerStatus');
+  const left = Math.ceil((timer?.endsAt * 1000 - Date.now()) / 60000);
+  status.hidden = !timer?.endsAt;
+  status.textContent = !timer?.endsAt ? '' : left > 0 ? 'Off in ' + duration(left) : 'Timer ending…';
+}
+
+async function refreshTimer() {
+  if (timerBusy) return;
+  const request = ++timerRequest;
+  try {
+    const next = await api('/api/timer');
+    if (request !== timerRequest) return;
+    if (!timer || $('#timerPanel').hidden) timerMinutes = next.minutes ?? 30;
+    timer = next;
+    $('#timerError').hidden = true;
+    renderTimer();
+  } catch (e) {
+    if (request !== timerRequest) return;
+    timer = null;
+    timerError('Could not load the timer. ' + e.message);
+    renderTimer();
+  }
+}
+
+function timerError(message) {
+  $('#timerError').textContent = message;
+  $('#timerError').hidden = false;
+}
+
+async function changeTimer(body) {
+  timerBusy = true;
+  ++timerRequest;
+  $('#timerError').hidden = true;
+  renderTimer();
+  try {
+    timer = await api('/api/timer', body);
+    timerMinutes = timer.minutes ?? 30;
+  } catch (e) { timerError(e.message); }
+  finally { timerBusy = false; renderTimer(); }
+}
+
+$('#timerToggle').onclick = () => {
+  const panel = $('#timerPanel');
+  panel.hidden = !panel.hidden;
+  $('#timerToggle').setAttribute('aria-expanded', String(!panel.hidden));
+  if (!panel.hidden) {
+    timerMinutes = timer?.minutes ?? 30;
+    renderTimer();
+    refreshTimer();
+  }
+};
+$('#timerMinus').onclick = () => { timerMinutes -= 30; renderTimer(); };
+$('#timerPlus').onclick = () => { timerMinutes += 30; renderTimer(); };
+$('#timerStart').onclick = () => changeTimer({minutes: timerMinutes});
+$('#timerCancel').onclick = () => changeTimer({cancel: true});
 
 async function refresh() {
   try { S = await api('/api/state'); render(); setStatus('Updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })); }
@@ -313,9 +483,97 @@ function bumpTemp(d) {
 $('#tMinus').onclick = () => bumpTemp(-1);
 $('#tPlus').onclick = () => bumpTemp(1);
 
-refresh();
-setInterval(() => { if (!document.hidden && pendingTemp == null && !Object.keys(pendingPct).length) refresh(); }, 10000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+function message(selector, text, error = false) {
+  const node = $(selector);
+  node.textContent = text;
+  node.hidden = !text;
+  node.classList.toggle('error', error);
+}
+
+async function loadHistory() {
+  try {
+    const {events, dateFormat} = await api('/api/history');
+    const rows = document.createDocumentFragment();
+    const pad = n => String(n).padStart(2, '0');
+    for (const entry of events) {
+      const date = new Date(entry.at * 1000);
+      const [y, m, d] = [date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())];
+      const day = dateFormat === 'dd/mm/yyyy' ? `${d}/${m}/${y}` : `${y}-${m}-${d}`;
+      const clock = [date.getHours(), date.getMinutes(), date.getSeconds()].map(pad).join(':');
+      const time = el('time', '', day + ' ');
+      time.dateTime = date.toISOString();
+      time.append(el('span', '', clock));
+      const tr = el('tr', entry.error ? 'error' : '');
+      const first = el('td');
+      first.append(time);
+      tr.append(first, el('td', '', entry.event), el('td', '', entry.from));
+      rows.append(tr);
+    }
+    $('.history-table tbody').replaceChildren(rows);
+    $('.history-table').hidden = !events.length;
+    message('#historyMessage', events.length ? '' : 'No activity recorded yet.');
+  } catch (e) { message('#historyMessage', 'Could not load history. ' + e.message, true); }
+}
+
+function fillSettings(settings) {
+  $('#controllerHost').value = settings.host;
+  $('#controllerPort').value = settings.port;
+  $('#dateFormat').value = settings.dateFormat;
+}
+
+async function loadSettings() {
+  try {
+    fillSettings(await api('/api/settings'));
+    $('#settingsFields').disabled = false;
+    message('#settingsMessage', '');
+  } catch (e) { message('#settingsMessage', 'Could not load settings. ' + e.message, true); }
+}
+
+$('#settingsForm').onsubmit = async event => {
+  event.preventDefault();
+  const body = {host: $('#controllerHost').value, port: $('#controllerPort').valueAsNumber, dateFormat: $('#dateFormat').value};
+  $('#settingsFields').disabled = true;
+  message('#settingsMessage', 'Saving settings…');
+  try {
+    fillSettings(await api('/api/settings', body));
+    message('#settingsMessage', 'Settings saved.');
+  } catch (e) { message('#settingsMessage', e.message, true); }
+  finally { $('#settingsFields').disabled = false; }
+};
+
+$('#clearLog').onclick = async () => {
+  if (!confirm('Permanently clear the activity log?')) return;
+  $('#clearLog').disabled = true;
+  message('#clearMessage', 'Clearing log…');
+  try {
+    await api('/api/history/clear', {});
+    message('#clearMessage', 'Activity log cleared.');
+  } catch (e) { message('#clearMessage', e.message, true); }
+  finally { $('#clearLog').disabled = false; }
+};
+
+const page = location.pathname;
+if (page === '/history' || page === '/settings') {
+  $('#controls').hidden = true;
+  $('#status').hidden = true;
+  $(page === '/history' ? '#history' : '#settings').hidden = false;
+  document.title = (page === '/history' ? 'History' : 'Settings') + ' · MyAir3 WebControl';
+  $(`footer a[href="${page}"]`).setAttribute('aria-current', 'page');
+  if (page === '/history') loadHistory();
+  else loadSettings();
+} else {
+  refresh();
+  refreshTimer();
+  setInterval(() => {
+    if (!document.hidden) {
+      refreshTimer();
+      if (pendingTemp == null && !Object.keys(pendingPct).length) refresh();
+    }
+  }, 10000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) { refresh(); refreshTimer(); }
+  });
+}
 </script>
 </body>
 </html>
