@@ -260,10 +260,10 @@
   <main class="screen card" id="history" hidden>
     <a class="back-link" href="/">← Air-con controls</a>
     <h1>History</h1>
-    <p>Web app actions and controller errors, oldest first.</p>
+    <p>Web app actions and controller errors, newest first.</p>
     <p id="historyMessage" role="status">Loading history…</p>
     <table class="history-table" aria-label="Activity log" hidden>
-      <thead><tr><th scope="col">Date</th><th scope="col">Event</th><th scope="col">From</th></tr></thead>
+      <thead><tr><th scope="col" aria-sort="descending">Date</th><th scope="col">Event</th><th scope="col">From</th></tr></thead>
       <tbody></tbody>
     </table>
   </main>

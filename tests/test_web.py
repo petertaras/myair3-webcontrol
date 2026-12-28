@@ -141,11 +141,11 @@ class WebTests(unittest.TestCase):
         status, history = self.request('/api/history')
         self.assertEqual(status, 200)
         events = history['events']
-        self.assertEqual([row['event'] for row in events[:2]], ['Master +10%: 60%', 'Fan: Low'])
+        self.assertEqual([row['event'] for row in events[1:]], ['Fan: Low', 'Master +10%: 60%'])
         self.assertEqual([row['from'] for row in events], ['127.0.0.1 (iPhone)'] * 3)
-        self.assertIn('503', events[2]['event'])
-        self.assertTrue(events[2]['error'])
-        self.assertEqual([r['at'] for r in events], sorted(r['at'] for r in events))
+        self.assertIn('503', events[0]['event'])
+        self.assertTrue(events[0]['error'])
+        self.assertEqual([r['at'] for r in events], sorted((r['at'] for r in events), reverse=True))
 
     def test_history_records_timer_and_controller_errors_without_poll_duplicates(self):
         self.controller.error = 'E1'
@@ -155,11 +155,11 @@ class WebTests(unittest.TestCase):
         self.controller.fail_writes = True
         self.runtime.expire_timer(armed['endsAt'])
         events = self.request('/api/history')[1]['events']
-        self.assertEqual([r['from'] for r in events], ['Controller', '127.0.0.1 (iPhone)', 'Sleep Timer'])
-        self.assertEqual(events[0]['event'], 'Air-con error: E1')
+        self.assertEqual([r['from'] for r in events], ['Sleep Timer', '127.0.0.1 (iPhone)', 'Controller'])
+        self.assertEqual(events[2]['event'], 'Air-con error: E1')
         self.assertIn('Sleep Timer started', events[1]['event'])
-        self.assertTrue(events[2]['error'])
-        self.assertIn('503', events[2]['event'])
+        self.assertTrue(events[0]['error'])
+        self.assertIn('503', events[0]['event'])
 
     def test_history_prunes_by_age_and_size_on_disk_and_clears(self):
         self.assertEqual(self.request('/api/history')[0], 200)
@@ -174,7 +174,7 @@ class WebTests(unittest.TestCase):
         log.write_text(big * (1_000_000 // len(big) + 1))
         self.assertEqual(self.request('/api/timer', {'minutes': 30})[0], 200)
         self.assertLessEqual(log.stat().st_size, 1_000_000)
-        self.assertIn('Sleep Timer started', self.request('/api/history')[1]['events'][-1]['event'])
+        self.assertIn('Sleep Timer started', self.request('/api/history')[1]['events'][0]['event'])
         self.assertEqual(self.request('/api/history/clear', {})[0], 200)
         self.assertEqual(self.request('/api/history')[1]['events'], [])
         self.assertEqual(log.stat().st_size, 0)

@@ -426,7 +426,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, result)
             if path == "/api/history":
                 with _lock:
-                    result = {"events": runtime.history(), "dateFormat": runtime.config["dateFormat"]}
+                    result = {"events": runtime.history()[::-1], "dateFormat": runtime.config["dateFormat"]}
                 return self._send(200, result)
             if path == "/api/settings":
                 with _lock:

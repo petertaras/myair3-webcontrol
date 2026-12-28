@@ -93,12 +93,13 @@ The repo contains:
 - `myair3_web.py`, a single Python 3 file using only the standard library
 - `index.html` and a `static/` folder with original SVG icons
 - An example systemd user unit, `myair3-web.service`
+- A `Dockerfile` to build and run the app in a container
 
 The page gives you air-con on and off, mode, target temperature, and fan speed. Below that is the zone list. Tap a zone to open or close it, and use the minus and plus buttons to change its airflow percent.
 
 - **Sleep Timer** turns the air-con off after 30 minutes to 4 hours. Choose a duration in 30-minute steps, then select **Start**. **Cancel** disarms the timer. The timer runs on the server even if you close the browser. If the server restarts after the timer was due, it attempts the shut-off as it starts. A failed shut-off is recorded in History; it is not retried.
-- **History** shows web app actions and observed controller errors, oldest first. Times use the browser's time zone. Each client action includes the source IP and, when available, a device type. Browsers do not reliably report exact iPhone models. Changes made at the wall panel are not recorded.
-- **Settings** saves the controller IPv4 address and HTTP port, sets the date format, and clears the activity log. The newest events are kept for up to 30 days and the log file is capped at 1 MB.
+- **History** shows web app actions and observed controller errors in a read-only table, newest first. The **Date** column uses the browser's time zone. The **From** column shows the source IP and, if the browser reports it, the device type. Browsers do not reliably report exact iPhone models. The log does not include changes made at the wall panel.
+- **Settings** saves the controller IPv4 address and HTTP port. It also lets you choose `yyyy-mm-dd` (default) or `dd/mm/yyyy` and clear the activity log. The app keeps up to 30 days of events and removes the oldest entries if the log exceeds 1 MB.
 
 The browser does not talk to the controller directly. It talks to a small JSON API in `myair3_web.py`:
 
@@ -108,7 +109,7 @@ The browser does not talk to the controller directly. It talks to a small JSON A
 | `POST /api/system` | Change a system setting |
 | `POST /api/zone` | Change a zone setting |
 | `GET /api/timer` / `POST /api/timer` | Read, start or cancel the sleep timer |
-| `GET /api/history` | Read the activity log and date format |
+| `GET /api/history` | Read the activity log, newest first, and the date format |
 | `GET /api/settings` / `POST /api/settings` | Read or save the controller address, port and date format |
 | `POST /api/history/clear` | Clear the activity log |
 
@@ -126,9 +127,39 @@ Then open `http://<server-ip>:8088` in a browser on the same network, with the I
 
 It helps to give both the controller and the server a DHCP reservation in your router, so their addresses do not change later.
 
+## Run with Docker
+
+Use a Linux host that can reach the controller on your LAN. Install [Docker Engine](https://docs.docker.com/engine/install/) and Git on that host.
+
+1. Clone the repository and build the image:
+
+   ```bash
+   git clone https://github.com/petertaras/myair3-webcontrol.git
+   cd myair3-webcontrol
+   docker build -t myair3-webcontrol .
+   ```
+
+2. Replace `192.168.1.50` with the controller IP and `192.168.1.10` with the Docker host's LAN IP. Replace `192.168.1.0/24` with your LAN subnet. Then run:
+
+   ```bash
+   docker run -d --init --name myair3-webcontrol --restart unless-stopped \
+     --network host \
+     -e MYAIR3_HOST=192.168.1.50 \
+     -e MYAIR3_BIND=192.168.1.10 \
+     -e MYAIR3_ALLOW=192.168.1.0/24 \
+     -v myair3-data:/data \
+     myair3-webcontrol
+   ```
+
+3. Open `http://192.168.1.10:8088` from an allowed device. Use your Docker host's LAN IP in the URL.
+
+Host networking preserves client IPs for the allowlist and History. It does not need `-p`. If port `8088` is in use, add `-e MYAIR3_PORT=8089` before the image name. Then open port `8089` instead. To diagnose startup errors, run `docker logs myair3-webcontrol`.
+
+Docker creates the `myair3-data` volume on first run. The volume keeps Settings, active timers and History across container replacements. To update, run `git pull --ff-only` and rebuild the image. Then run `docker stop myair3-webcontrol` and `docker rm myair3-webcontrol`. Repeat step 2 with the same volume. Do not share the volume between running app instances.
+
 ## Run at boot
 
-As a systemd user service:
+For an installation without Docker, use the systemd user service:
 
 1. Copy `myair3-web.service` to `~/.config/systemd/user/`
 2. Edit the `Environment=` lines and the `ExecStart` path in your copy
